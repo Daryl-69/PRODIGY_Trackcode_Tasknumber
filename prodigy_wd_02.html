@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stopwatch</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter for text, Roboto Mono for timer -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .time-display {
+            font-family: 'Roboto Mono', monospace;
+        }
+        /* Custom styles for button transitions and active states */
+        .btn {
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen">
+
+    <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl w-full max-w-md mx-4">
+        <!-- Time Display -->
+        <div id="timeDisplay" class="text-6xl md:text-7xl font-bold text-center mb-8 time-display">
+            00:00:00<span class="text-4xl text-gray-400">.000</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex justify-center space-x-4 mb-8">
+            <button id="resetBtn" class="btn bg-gray-600 hover:bg-gray-500 text-white font-semibold py-3 px-6 rounded-lg w-28 opacity-50 cursor-not-allowed" disabled>Reset</button>
+            <button id="startBtn" class="btn bg-green-600 hover:bg-green-500 text-white font-semibold py-3 px-6 rounded-lg w-28">Start</button>
+            <button id="pauseBtn" class="btn bg-red-600 hover:bg-red-500 text-white font-semibold py-3 px-6 rounded-lg w-28 hidden">Pause</button>
+            <button id="lapBtn" class="btn bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 px-6 rounded-lg w-28 opacity-50 cursor-not-allowed" disabled>Lap</button>
+        </div>
+
+        <!-- Laps List -->
+        <div id="lapsContainer" class="border-t border-gray-700 pt-4">
+            <ul id="lapsList" class="space-y-2 max-h-48 overflow-y-auto pr-2">
+                <!-- Lap times will be inserted here -->
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const timeDisplay = document.getElementById('timeDisplay');
+            const startBtn = document.getElementById('startBtn');
+            const pauseBtn = document.getElementById('pauseBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const lapBtn = document.getElementById('lapBtn');
+            const lapsList = document.getElementById('lapsList');
+
+            let startTime;
+            let updatedTime;
+            let difference;
+            let tInterval;
+            let savedTime = 0;
+            let running = false;
+            let lapCounter = 1;
+
+            function startTimer() {
+                if (!running) {
+                    startTime = new Date().getTime() - savedTime;
+                    tInterval = setInterval(updateTime, 1); // Update every millisecond for accuracy
+                    running = true;
+
+                    // Update button states
+                    startBtn.classList.add('hidden');
+                    pauseBtn.classList.remove('hidden');
+                    resetBtn.disabled = true;
+                    resetBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    lapBtn.disabled = false;
+                    lapBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            function pauseTimer() {
+                if (running) {
+                    clearInterval(tInterval);
+                    savedTime = new Date().getTime() - startTime;
+                    running = false;
+
+                    // Update button states
+                    startBtn.classList.remove('hidden');
+                    pauseBtn.classList.add('hidden');
+                    resetBtn.disabled = false;
+                    resetBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    lapBtn.disabled = true;
+                    lapBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            function resetTimer() {
+                clearInterval(tInterval);
+                savedTime = 0;
+                running = false;
+                lapCounter = 1;
+
+                // Reset display and UI
+                timeDisplay.innerHTML = '00:00:00<span class="text-4xl text-gray-400">.000</span>';
+                lapsList.innerHTML = '';
+                startBtn.classList.remove('hidden');
+                pauseBtn.classList.add('hidden');
+                resetBtn.disabled = true;
+                resetBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                lapBtn.disabled = true;
+                lapBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            
+            function recordLap() {
+                if (running) {
+                    const lapTime = timeDisplay.innerHTML;
+                    const li = document.createElement('li');
+                    li.classList.add('flex', 'justify-between', 'items-center', 'p-2', 'bg-gray-700', 'rounded-md', 'text-lg');
+                    li.innerHTML = `
+                        <span class="font-medium text-gray-400">Lap ${lapCounter}</span>
+                        <span class="font-mono">${lapTime.replace(/<span.*<\/span>/, '')}</span>
+                    `;
+                    lapsList.prepend(li); // Add new laps to the top
+                    lapCounter++;
+                }
+            }
+
+            function updateTime() {
+                updatedTime = new Date().getTime();
+                difference = updatedTime - startTime;
+
+                // Time calculations for hours, minutes, seconds and milliseconds
+                let hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                let minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+                let seconds = Math.floor((difference % (1000 * 60)) / 1000);
+                let milliseconds = Math.floor((difference % 1000));
+                
+                // Pad the numbers with leading zeros if necessary
+                hours = (hours < 10) ? "0" + hours : hours;
+                minutes = (minutes < 10) ? "0" + minutes : minutes;
+                seconds = (seconds < 10) ? "0" + seconds : seconds;
+                milliseconds = (milliseconds < 100) ? (milliseconds < 10 ? "00" + milliseconds : "0" + milliseconds) : milliseconds;
+
+                timeDisplay.innerHTML = `${hours}:${minutes}:${seconds}<span class="text-4xl text-gray-400">.${milliseconds}</span>`;
+            }
+
+            // Event Listeners
+            startBtn.addEventListener('click', startTimer);
+            pauseBtn.addEventListener('click', pauseTimer);
+            resetBtn.addEventListener('click', resetTimer);
+            lapBtn.addEventListener('click', recordLap);
+        });
+    </script>
+</body>
+</html>

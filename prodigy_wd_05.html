@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Poppins -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" xintegrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(to right, #6a82fb, #fc5c7d);
+        }
+        /* Glassmorphism effect for the card */
+        .weather-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        /* Custom styles for button transitions */
+        .btn {
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="weather-card w-full max-w-lg p-6 sm:p-8 rounded-2xl text-white">
+        <!-- Search Input and Buttons -->
+        <div class="flex flex-col sm:flex-row gap-4 mb-6">
+            <input type="text" id="locationInput" placeholder="Enter a city..." class="flex-grow bg-white bg-opacity-20 border-none rounded-lg px-4 py-3 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-white">
+            <button id="searchBtn" class="btn bg-blue-500 hover:bg-blue-400 text-white font-bold py-3 px-6 rounded-lg">Search</button>
+            <button id="geoBtn" class="btn bg-gray-600 hover:bg-gray-500 text-white font-bold py-3 px-6 rounded-lg" title="Use my location">
+                <i class="fas fa-map-marker-alt"></i>
+            </button>
+        </div>
+
+        <!-- Weather Display Area -->
+        <div id="weatherDisplay" class="text-center">
+            <!-- Loading Spinner -->
+            <div id="loader" class="hidden my-8">
+                <i class="fas fa-spinner fa-spin fa-3x"></i>
+            </div>
+            <!-- Error Message -->
+            <div id="errorDisplay" class="hidden bg-red-500 bg-opacity-50 p-4 rounded-lg">
+                <p id="errorMessage"></p>
+            </div>
+            <!-- Weather Info -->
+            <div id="weatherInfo" class="hidden">
+                <h2 id="cityName" class="text-4xl font-bold">Kolkata</h2>
+                <div class="flex items-center justify-center my-4">
+                    <img id="weatherIcon" src="https://openweathermap.org/img/wn/02d@4x.png" alt="Weather Icon" class="w-24 h-24 sm:w-32 sm:h-32 -ml-4">
+                    <div>
+                        <p id="temperature" class="text-6xl sm:text-7xl font-bold">29°C</p>
+                        <p id="description" class="text-xl capitalize">Few Clouds</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center bg-white bg-opacity-20 p-4 rounded-lg mt-6">
+                    <div>
+                        <p class="font-bold text-lg" id="feelsLike">32°C</p>
+                        <p class="text-sm text-gray-200">Feels Like</p>
+                    </div>
+                    <div>
+                        <p class="font-bold text-lg" id="humidity">80%</p>
+                        <p class="text-sm text-gray-200">Humidity</p>
+                    </div>
+                    <div>
+                        <p class="font-bold text-lg" id="windSpeed">5 km/h</p>
+                        <p class="text-sm text-gray-200">Wind Speed</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const apiKey = "3ee94bf6f2dc2548a7e6a50ed21b938a"; // Using the API key you provided.
+            
+            const locationInput = document.getElementById('locationInput');
+            const searchBtn = document.getElementById('searchBtn');
+            const geoBtn = document.getElementById('geoBtn');
+
+            const loader = document.getElementById('loader');
+            const errorDisplay = document.getElementById('errorDisplay');
+            const errorMessage = document.getElementById('errorMessage');
+            const weatherInfo = document.getElementById('weatherInfo');
+
+            const cityName = document.getElementById('cityName');
+            const weatherIcon = document.getElementById('weatherIcon');
+            const temperature = document.getElementById('temperature');
+            const description = document.getElementById('description');
+            const feelsLike = document.getElementById('feelsLike');
+            const humidity = document.getElementById('humidity');
+            const windSpeed = document.getElementById('windSpeed');
+
+            const fetchWeather = async (url) => {
+                loader.classList.remove('hidden');
+                weatherInfo.classList.add('hidden');
+                errorDisplay.classList.add('hidden');
+
+                try {
+                    const response = await fetch(url);
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(data.message || `Error: ${response.status}`);
+                    }
+                    
+                    displayWeatherData(data);
+                } catch (error) {
+                    showError(error.message);
+                } finally {
+                    loader.classList.add('hidden');
+                }
+            };
+
+            const getWeatherByCity = (city) => {
+                if (!city) return;
+                const url = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+                fetchWeather(url);
+            };
+
+            const getWeatherByCoords = (lat, lon) => {
+                const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${apiKey}&units=metric`;
+                fetchWeather(url);
+            };
+            
+            const handleGeoLocation = () => {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            const { latitude, longitude } = position.coords;
+                            getWeatherByCoords(latitude, longitude);
+                        },
+                        () => {
+                            showError("Unable to retrieve your location. Please allow location access or search for a city.");
+                        }
+                    );
+                } else {
+                    showError("Geolocation is not supported by your browser.");
+                }
+            };
+
+            const displayWeatherData = (data) => {
+                cityName.textContent = data.name;
+                weatherIcon.src = `https://openweathermap.org/img/wn/${data.weather[0].icon}@4x.png`;
+                temperature.textContent = `${Math.round(data.main.temp)}°C`;
+                description.textContent = data.weather[0].description;
+                feelsLike.textContent = `${Math.round(data.main.feels_like)}°C`;
+                humidity.textContent = `${data.main.humidity}%`;
+                windSpeed.textContent = `${(data.wind.speed * 3.6).toFixed(1)} km/h`; // Convert m/s to km/h
+
+                weatherInfo.classList.remove('hidden');
+            };
+
+            const showError = (message) => {
+                errorMessage.textContent = message.charAt(0).toUpperCase() + message.slice(1); // Capitalize first letter
+                errorDisplay.classList.remove('hidden');
+                weatherInfo.classList.add('hidden');
+            };
+
+            searchBtn.addEventListener('click', () => {
+                getWeatherByCity(locationInput.value.trim());
+                locationInput.value = ""; // Clear input after search
+            });
+            
+            locationInput.addEventListener('keyup', (event) => {
+                if (event.key === 'Enter') {
+                    searchBtn.click();
+                }
+            });
+
+            geoBtn.addEventListener('click', handleGeoLocation);
+
+            // Load initial weather for a default location
+            getWeatherByCity('Kolkata');
+        });
+    </script>
+
+</body>
+</html>
+
